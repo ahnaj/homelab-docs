@@ -1,10 +1,12 @@
-# MkDocs
+# Builds and dependencies
 site/
-
-# Python
+out/
+.next/
+node_modules/
+server/target/
+.npm-cache/
+.deploy-key*
 .venv/
-__pycache__/
-*.py[cod]
 
 # IDE
 .vscode/
