@@ -30,6 +30,12 @@ h1 { margin: .3rem 0 1rem; font-size: clamp(3.5rem,12vw,9rem); line-height: .82;
 button { color: var(--green); background: transparent; border: 0; font: inherit; cursor: pointer; text-shadow: inherit; }
 button:hover, button:focus-visible { background: var(--green); color: var(--dark); text-shadow: none; }
 .table-scroll { overflow-x: auto; }
+.rack-model { margin: 1rem 0 0; }
+.rack-model-view { width: 100%; height: clamp(16rem, 52vw, 29rem); border: 1px solid var(--line); background: #09130e; }
+.rack-model-view canvas { display: block; width: 100%; height: 100%; }
+.rack-model figcaption { display: flex; gap: .6rem 1rem; align-items: center; flex-wrap: wrap; margin-top: .75rem; color: #9bd69b; }
+.rack-model-controls { display: flex; gap: .4rem; flex-wrap: wrap; }
+.rack-model-controls button { border: 1px solid var(--line); padding: .45rem .65rem; }
 table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: .9rem; text-shadow: none; }
 th, td { padding: .8rem; text-align: left; vertical-align: top; border: 1px solid var(--line); }
 th { color: var(--green); background: rgba(49,130,53,.18); }
