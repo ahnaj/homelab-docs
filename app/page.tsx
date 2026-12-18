@@ -1,3 +1,4 @@
+import { ServiceFeed } from "./components/ServiceFeed";
 import Link from "next/link";
 import { RackModel } from "./components/RackModel";
 import { Panel } from "./components/Panel";
@@ -44,7 +45,10 @@ function Pathway({ title, steps }: { title: string; steps: string[] }) {
 export default function Home() {
   return <article className="portfolio">
     <h1 className="visually-hidden">Roo infrastructure portfolio</h1>
-    <RackModel assembly="rack" label="Interactive 10-inch rack with TrueNAS, Omada switch, patch panel, mini PCs and side-mounted Archer router" />
+    <div className="overview">
+      <RackModel assembly="rack" label="Interactive 10-inch rack with TrueNAS, Omada switch, patch panel, mini PCs and side-mounted Archer router" />
+      <ServiceFeed services={[...node1, ...node2].map(([id, , name]) => ({ id, name }))} />
+    </div>
     <div className="index-links">
       <a href="#cluster">01 / Cluster</a><a href="#web">02 / Web</a>
       <a href="#print">03 / Print</a><a href="#storage">04 / Storage</a>
