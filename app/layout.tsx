@@ -3,8 +3,9 @@ import Link from "next/link";
 import "./terminal.css";
 
 export const metadata: Metadata = {
-  title: "Homelab Terminal",
-  description: "Personal homelab infrastructure documentation",
+  title: "Roo / Homelab",
+  icons: { icon: "/roo.svg" },
+  description: "A 10-inch rack running a two-node Proxmox cluster, print services and a self-hosted portfolio.",
 };
 
 const links = [
@@ -20,13 +21,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <div className="tube" aria-hidden="true" />
         <header>
-          <Link className="brand" href="/">ROO-HOMELAB // VT-01</Link>
+          <Link className="brand" href="/"><img src="/roo.svg" alt="" width="42" height="42" />ROO / HOMELAB</Link>
           <nav aria-label="Primary navigation">
             {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
           </nav>
         </header>
         <main>{children}</main>
-        <footer>STATUS: ONLINE // DOCUMENTATION NODE // {new Date().getFullYear()}</footer>
+        <footer>Kangaroo adapted in green from <a href="https://github.com/twitter/twemoji/blob/master/assets/svg/1f998.svg">Twemoji by Twitter and contributors</a> ? <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
       </body>
     </html>
   );
