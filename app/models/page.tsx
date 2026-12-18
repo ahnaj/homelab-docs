@@ -6,15 +6,16 @@ export default function Models() {
     <div className="page-title">
       <p className="eyebrow">FABRICATION / CAD</p>
       <h1>3D MODELS</h1>
-      <p>Two printed mounts shown installed in a 10-inch rack. The mounts use the original meshes; the rack and equipment are illustrative.</p>
+      <p>A simplified view of the 10-inch Mod10 rack. The green parts use the original print files. Equipment and cable routes are approximate.</p>
     </div>
-    <Panel title="ARCHER AX21 MOD10 SIDE MOUNT">
-      <p>The clips hold the router vertically beside the rack, leaving the rack bays free.</p>
-      <RackModel assembly="router" label="Archer AX21 attached to the side of the rack" />
+    <Panel title="MOD10 / RACK OVERVIEW">
+      <RackModel assembly="rack" label="Open TrueNAS build above the Omada switch, patch panel and mini PCs, with the Archer AX21 on the right" />
+      <p>The ASRock Rack EPYC3151D4I-NL board and Apevia power supply sit on top. Below the Omada TL-SG2210P and patch panel are two ThinkCentres (M710q and M910q) and an HP ProDesk 600 G3.</p>
+      <p>Rotate to the right side to see the Archer AX21 with its Ethernet ports facing up.</p>
       <a className="command" href="https://makerworld.com/en/models/3162243-archer-ax21-mod10-10-inch-rack-side-mount">View the Archer mount on MakerWorld ↗</a>
     </Panel>
     <Panel title="RECESSED 1U PDU EARS">
-      <p>The ears hold the HHSOET six-outlet strip behind the front rail face.</p>
+      <p>The ears hold the HHSOET six-outlet strip behind the rails. This separate detail shows how the ears fit.</p>
       <RackModel assembly="pdu" label="A six-outlet PDU recessed between the front rails" />
       <a className="command" href="https://makerworld.com/en/@h4lf5/upload">View the PDU ears on MakerWorld ↗</a>
     </Panel>
