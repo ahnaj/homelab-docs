@@ -1,3 +1,5 @@
+import { Pathway } from "./components/Pathway";
+import { NetworkStudy } from "./components/NetworkStudy";
 import { ServiceFeed } from "./components/ServiceFeed";
 import Link from "next/link";
 import { RackModel } from "./components/RackModel";
@@ -35,13 +37,6 @@ function Host({ name, cpu, guests }: { name: string; cpu: string; guests: Guest[
   </section>;
 }
 
-function Pathway({ title, steps }: { title: string; steps: string[] }) {
-  return <figure className="pathway">
-    <figcaption>{title}</figcaption>
-    <ol>{steps.map(step => <li key={step}>{step}</li>)}</ol>
-  </figure>;
-}
-
 export default function Home() {
   return <article className="portfolio">
     <h1 className="visually-hidden">Roo infrastructure portfolio</h1>
@@ -52,7 +47,7 @@ export default function Home() {
     <div className="index-links">
       <a href="#cluster">01 / Cluster</a><a href="#web">02 / Web</a>
       <a href="#print">03 / Print</a><a href="#storage">04 / Storage</a>
-      <a href="#metrics">05 / Monitoring</a>
+      <a href="#metrics">05 / Monitoring</a><a href="#network">06 / Network</a>
     </div>
     <section id="cluster">
       <p className="eyebrow">01 / KANGAROOARMY · 17 DEC 2026</p>
@@ -61,7 +56,7 @@ export default function Home() {
       <p>The two active Proxmox VE 9.2 hosts have 32 GiB of installed memory between them. Each gets one Corosync vote. With two votes required for quorum, taking either machine offline leaves the other without a majority. That matters when scheduling maintenance, even if its containers keep running.</p>
       <figure className="topology">
         <figcaption>LAN / 192.168.2.0/24 · Logical placement</figcaption>
-        <div className="gateway">Archer AX21 V5 · Wi-Fi 6<br />Gateway 192.168.2.1</div>
+        <div className="gateway">Archer AX21 · Wi-Fi 6<br />Gateway 192.168.2.1</div>
         <div className="switch">Omada TL-SG2210P · Gigabit PoE<br />vmbr0 on each Proxmox host</div>
         <div className="branches">
           <Host name="node1 / 192.168.2.10" cpu="ThinkCentre M710q · i5-7500T · 16 GiB" guests={node1} />
@@ -110,5 +105,6 @@ export default function Home() {
       <Pathway title="Planned query path · not connected" steps={["Grafana", "Prometheus", "PVE exporter", "Proxmox API"]} />
       <p>Grafana would query stored time series. Prometheus would periodically scrape the exporter, which would read the Proxmox API. That would let me compare guest memory use against the allocations above and track free space on each local thin pool.</p>
     </section>
+    <NetworkStudy />
   </article>;
 }
