@@ -110,3 +110,6 @@ main:has(.portfolio) { padding-top: 0; }
 .port-map strong { color:var(--green); border-bottom:1px dashed var(--line); padding-bottom:.65rem; }
 .port-map b { color:#e0ffda; }
 .port-map span { font-size:.9rem; }
+.model-sources { margin: 1.5rem 0; line-height: 1.7; color: #b4d7b5; }
+.model-sources summary { cursor: pointer; color: var(--green); }
+.model-sources ul { padding-left: 1.4rem; }
