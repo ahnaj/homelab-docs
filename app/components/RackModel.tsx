@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
@@ -17,20 +19,31 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     const element = host.current!;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     } catch {
       setStatus("error");
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x09130e);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = .94;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false;
     renderer.domElement.setAttribute("aria-hidden", "true");
     element.append(renderer.domElement);
 
     const scene = new THREE.Scene();
+    const room = new RoomEnvironment();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const studio = pmrem.fromScene(room, .04, .1, 100, { size: 128 });
+    scene.environment = studio.texture;
+    scene.environmentIntensity = .36;
+    room.dispose();
+    pmrem.dispose();
+
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 2000);
-    if (assembly === "rack") camera.position.set(444, 345, 745);
-    else camera.position.set(155, 140, 390);
+    if (assembly === "rack") camera.position.set(375, 405, 730);
+    else camera.position.set(148, 161, 395);
     const controls = new OrbitControls(camera, renderer.domElement);
     orbit.current = controls;
     controls.target.set(assembly === "rack" ? 24 : 0, assembly === "rack" ? 205 : 55, 0);
@@ -40,19 +53,46 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     controls.update();
     controls.saveState();
 
-    scene.add(new THREE.HemisphereLight(0xe8fff4, 0x34483c, 2.25));
-    const key = new THREE.DirectionalLight(0xfff2d7, 2.6);
-    key.position.set(140, 230, 170);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0xc5dbff, 1.7);
-    rim.position.set(200, 65, -180);
+    const key = new THREE.DirectionalLight(0xffedd6, 2.7);
+    key.position.set(-310, 690, 410);
+    key.target.position.copy(controls.target);
+    key.castShadow = true;
+    const extent = assembly === "rack" ? 348 : 205;
+    key.shadow.mapSize.setScalar(1024);
+    Object.assign(key.shadow.camera, {
+      left: -extent, right: extent, top: extent, bottom: -extent, near: 100, far: 1250,
+    });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.normalBias = .65;
+    key.shadow.bias = -.0002;
+    key.shadow.radius = 4;
+    scene.add(key, key.target);
+    const rim = new THREE.DirectionalLight(0xc1e0ff, 1.65);
+    rim.position.set(200, 95, -180);
     scene.add(rim);
 
-    const steel = new THREE.MeshStandardMaterial({ color: 0x50535b, metalness: 0.4, roughness: 0.55 });
-    const black = new THREE.MeshStandardMaterial({ color: 0x272b32, roughness: 0.65 });
-    const pale = new THREE.MeshStandardMaterial({ color: 0xc6c8c6, roughness: 0.8 });
-    const print = new THREE.MeshStandardMaterial({ color: 0x69e888, roughness: 0.55 });
-    const accent = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.8 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),
+      new THREE.ShadowMaterial({ opacity: .31 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -.15;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // A small mipmapped grain keeps layer lines from shimmering at rack scale.
+    const grain = new Uint8Array(256 * 256);
+    for (let i = 0; i < grain.length; i++)
+      grain[i] = (i & 256 ? 138 : 85) + ((i * 16807 ^ (i * i >> 4)) & 63);
+    const texture = new THREE.DataTexture(grain, 256, 256, THREE.RedFormat);
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+
+    const steel = new THREE.MeshStandardMaterial({ color: 0x707782, metalness: .82, roughness: .34 });
+    const black = new THREE.MeshStandardMaterial({ color: 0x30333a, roughness: .43, metalness: .25 });
+    const pale = new THREE.MeshStandardMaterial({ color: 0xacaaa6, roughness: .72, bumpMap: texture, bumpScale: .18 });
+    const print = new THREE.MeshStandardMaterial({ color: 0x29ae57, roughness: .6, bumpMap: texture, bumpScale: .14 });
+    const accent = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: .6 });
 
     const cube = new THREE.BoxGeometry();
     function box(size: [number, number, number], at: [number, number, number], material: THREE.Material = steel) {
@@ -64,38 +104,44 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     }
     const red = new THREE.MeshStandardMaterial({ color: 0xc42929 });
     const blue = new THREE.MeshStandardMaterial({ color: 0x245abb });
-    const orange = new THREE.MeshStandardMaterial({ color: 0xff702e });
+    const orange = new THREE.MeshStandardMaterial({ color: 0xff621c, roughness: .43 });
     const led = new THREE.MeshBasicMaterial({ color: 0xbcff45 });
-    const silver = new THREE.MeshStandardMaterial({ color: 0xc6c9cb, metalness: .35 });
+    const silver = new THREE.MeshStandardMaterial({ color: 0xe2e3e5, metalness: .9, roughness: .26 });
     const height = assembly === "rack" ? 310 : 110;
     for (const x of [-118, 118]) {
       for (const side of [-1, 1]) {
-        box([18, height, 16], [x, height / 2, side * 117], pale);
-        for (let y = 11; y < height; y += 15)
-          box([8, 8, 1], [x, y, side * 125], accent);
+        const z = side * 117;
+        for (const dx of [-6.75, 6.75])
+          box([4.5, height, 16], [x + dx, height / 2, z], steel);
+        for (let y = 3; y < height; y += 15)
+          box([9, 6, 16], [x, y, z], steel);
+        box([18, 7, 16], [x, height - 3.5, z], steel);
       }
-      for (const y of [5, height - 5]) box([18, 10, 218], [x, y, 0], pale);
+      for (const y of [5, height - 5]) box([18, 10, 218], [x, y, 0], steel);
     }
-    for (const z of [-117, 117]) box([218, 10, 16], [0, 5, z], pale);
+    for (const z of [-117, 117]) box([218, 10, 16], [0, 5, z], steel);
 
     type Point = [number, number, number];
     function cable(points: Point[], material = orange) {
       const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
       scene.add(new THREE.Mesh(new THREE.TubeGeometry(path, 48, 2, 8), material));
     }
-    function panel(y: number, h: number) {
-      box([254, h, 4], [0, y, 127], pale);
-      for (const x of [-118, 118]) for (const dy of [-1, 1]) {
+    function panel(y: number, h: number, open = false) {
+      if (!open) rounded([254, h, 4], [0, y, 127], 1.8, pale);
+      for (const x of [-118, 118]) for (const dy of h < 25 ? [0] : [-1, 1]) {
         const bolt = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 3, 12), silver);
         bolt.rotation.x = Math.PI / 2;
         bolt.position.set(x, y + dy * (h / 2 - 7), 131);
         scene.add(bolt);
+        disc(5.9, [x, bolt.position.y, 129.5], steel);
+        for (const angle of [.4, .4 + Math.PI / 2])
+          box([5.5, 1, .45], [x, bolt.position.y, 132.5], accent).rotation.z = angle;
       }
     }
 
     const pcb = new THREE.MeshStandardMaterial({ color: 0x24523f });
     const gold = new THREE.MeshStandardMaterial({ color: 0xffac32 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0xa9bdc7, transparent: true, opacity: .68 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0xdce7ef, roughness: .17, transparent: true, opacity: .62 });
     const decals: THREE.MeshBasicMaterial[] = [];
 
     function rounded(size: Point, at: Point, radius: number, material = black) {
@@ -139,6 +185,12 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       box([6, 3, 1], [x, y + 4, z + direction], accent);
       for (const dx of [-5, 5]) box([3, 1.5, 1], [x + dx, y + 5, z + direction], dx < 0 ? led : gold);
     }
+    function plug(x: number, y: number, z: number) {
+      box([11, 9, 16], [x, y, z], glass);
+      box([5, 1, 12], [x, y + 5, z + 1], glass).rotation.x = -.18;
+      for (let i = 0; i < 4; i++) disc(3.3 - i * .25, [x, y, z + 7 + i], orange, 1.1);
+      for (let dx = -3.5; dx <= 3.5; dx++) box([.55, 1, 6], [x + dx, y - 3, z - 4], gold);
+    }
     function fan(x: number, z: number, direction: number) {
       const y = 356;
       for (const sign of [-1, 1]) {
@@ -173,9 +225,12 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         const front = y === 121 ? 91 : 132;
         const depth = hp ? 175 : 182.9;
         const rear = front - depth;
-        if (y !== 121) panel(y, 43);
-        else {
-          for (const x of [-109,109]) box([36,43,4],[x,y,127],pale);
+        panel(y, 43, y === 121);
+        if (y === 121) {
+          for (const x of [-109,109]) {
+            rounded([36,43,4],[x,y,127],1.8,pale);
+            box([12,11,1],[x*.94,y-8,129],accent);
+          }
           for (const dy of [-19,19]) box([182,5,4],[0,y+dy,127],pale);
         }
         box([214, 3, 218], [0, y - 19, 16], pale);
@@ -212,8 +267,13 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
 
       panel(243, 23);
       panel(261, 11);
-      for (let x = -104; x <= 104; x += 8)
-        box([4, 7, 1], [x, 261, 130], black).rotation.z = .44;
+      const vent = new THREE.CylinderGeometry(4.7, 4.7, 1, 6);
+      for (let x = -104; x <= 104; x += 10) {
+        const hole = new THREE.Mesh(vent, accent);
+        hole.rotation.x = Math.PI / 2;
+        hole.position.set(x, 261, 129.2);
+        scene.add(hole);
+      }
       panel(288, 41);
       // The JetStream is installed backwards so the patch leads face the aisle.
       rounded([209, 26, 126], [0, 288, 69], 1.4);
@@ -226,6 +286,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         ethernet(port, 288, 133);
         for (const dy of [-3,3]) box([2,1.5,1], [port,288+dy,6], [0,2,6,7].includes(i) ? led : steel);
       }
+      plug(26,288,142);
       for (const x of [60, 82]) {
         box([18, 13, 2], [x, 288, 132], steel);
         box([16, 11, 1], [x, 288, 133], accent);
@@ -233,8 +294,8 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       for (const side of [-1,1]) for (let z=18;z<114;z+=4)
         box([1,16,2], [side*104.5,288,z], accent);
       for (const [port, patch] of [[-86,-91],[-70,-65],[-6,-39]]) {
-        box([11, 9, 16], [port, 288, 142], glass);
-        box([11, 9, 16], [patch, 243, 141], glass);
+        plug(port, 288, 142);
+        plug(patch, 243, 141);
         cable([[port,288,145],[port,278,173],[patch,227,183],[patch,243,144]]);
       }
 
@@ -264,8 +325,8 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       box([19,79,2],[58,353,116],silver);
       ethernet(58,345,118);
       for (let z=60;z<98;z+=4) box([13,29,2],[71,349,z],red);
-      for (const x of [-50,58]) box([11,9,16],[x,345,128],glass);
-      for (const x of [-13,13]) box([11,9,17],[x,243,141],glass);
+      for (const x of [-50,58]) plug(x,345,128);
+      for (const x of [-13,13]) plug(x,243,141);
       cable([[-50,345,129],[-52,338,159],[-91,298,188],[-72,208,198],[-13,215,170],[-13,243,138]]);
       cable([[58,345,129],[58,338,172],[27,259,205],[-7,185,209],[12,189,183],[13,243,139]]);
       rounded([160,74,41],[-26,352,-77],2);
@@ -300,7 +361,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       for (const z of [-36,18]) box([11,18,12],[154,256,z],glass);
       for (let z=-30; z<=30; z+=12) box([2,1,2],[169,111,z],led);
       cable([[154,258,18],[154,279,18],[149,298,78],[134,285,149],[91,265,164],[26,288,135]]);
-      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[100,92,-154],[132,22,-182]], pale);
+      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[99,67,-135],[82,26,-77],[64,121,-114],[64,121,-93]], pale);
     } else {
       rounded([209, 41, 48], [0,55,54], 2);
       for (let i = 0; i < 6; i++) {
@@ -314,24 +375,42 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         disc(5,[x,y,130],silver,3);
         box([6,1,1],[x,y,132],accent);
       }
-      cable([[90,55,31],[90,55,8],[61,47,-25],[29,18,-89],[39,14,-142]],black);
+      cable([[90,55,31],[90,55,8],[61,47,-25],[29,18,-89],[39,4,-142],[64,3,-153]],black);
+      rounded([25,15,18],[76,8,-153],4);
+      for (const dz of [-5,5]) box([12,5,1.6],[94,8,-153+dz],silver);
+      disc(2,[94,4,-153],silver,12).rotation.set(0,0,Math.PI/2);
+
     }
 
-    // Batch the repeated grille slots and connector details by material.
+    // Instance repeated slots and connectors, and merge the other fixed fittings.
     const batches = new Map<THREE.Material, THREE.Mesh[]>();
-    for (const child of scene.children) {
-      if (!(child instanceof THREE.Mesh) || child.geometry !== cube) continue;
-      if (!batches.has(child.material)) batches.set(child.material, []);
-      batches.get(child.material)!.push(child);
+    for (const part of scene.children) {
+      if (!(part instanceof THREE.Mesh) || part === floor || part.material.map) continue;
+      if (!batches.has(part.material)) batches.set(part.material, []);
+      batches.get(part.material)!.push(part);
+      part.updateMatrix();
     }
     for (const [material, parts] of batches) {
-      const batch = new THREE.InstancedMesh(cube, material, parts.length);
-      parts.forEach((part, i) => {
-        part.updateMatrix();
-        batch.setMatrixAt(i, part.matrix);
-        scene.remove(part);
+      const boxes = parts.filter(part => part.geometry === cube);
+      if (boxes.length) {
+        const batch = new THREE.InstancedMesh(cube, material, boxes.length);
+        boxes.forEach((part, i) => batch.setMatrixAt(i, part.matrix));
+        batch.castShadow = batch.receiveShadow = !material.transparent;
+        scene.remove(...boxes);
+        scene.add(batch);
+      }
+      const fittings = parts.filter(part => part.geometry !== cube);
+      if (!fittings.length) continue;
+      const surfaces = fittings.map(part => {
+        const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+        return geometry.applyMatrix4(part.matrix);
       });
-      scene.add(batch);
+      const combined = new THREE.Mesh(mergeGeometries(surfaces), material);
+      combined.castShadow = combined.receiveShadow = true;
+      scene.remove(...fittings);
+      scene.add(combined);
+      surfaces.forEach(surface => surface.dispose());
+      fittings.forEach(part => part.geometry.dispose());
     }
 
     let disposed = false;
@@ -362,6 +441,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       if (assembly === "rack") {
         for (const direction of [-1, 1]) {
           const mesh = new THREE.Mesh(geometry, print);
+          mesh.castShadow = mesh.receiveShadow = true;
           mesh.rotation.y = Math.PI / 2;
           mesh.scale.x = -direction;
           mesh.position.set(134, 186, direction * 105);
@@ -369,6 +449,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         }
       } else {
         const mesh = new THREE.Mesh(geometry, print);
+        mesh.castShadow = mesh.receiveShadow = true;
         // The two STLs have opposite X axes and both lie flange-side up.
         mesh.rotation.y = index === 0 ? Math.PI / 2 : -Math.PI / 2;
         mesh.scale.z = -1;
@@ -377,6 +458,8 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       }
     })).then(() => {
       if (!disposed) {
+        // Only the camera moves after the STL files load.
+        renderer.shadowMap.needsUpdate = true;
         setStatus("ready");
         render();
       }
@@ -397,6 +480,10 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       geometries.forEach(geometry => geometry.dispose());
       for (const material of [steel, black, pale, print, accent, orange, led, silver, red, blue, pcb, gold, glass]) material.dispose();
       for (const decal of decals) { decal.map?.dispose(); decal.dispose(); }
+      texture.dispose();
+      floor.material.dispose();
+      key.shadow.dispose();
+      studio.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };

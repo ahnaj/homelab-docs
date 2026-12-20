@@ -31,7 +31,7 @@ button { color: var(--green); background: transparent; border: 0; font: inherit;
 button:hover, button:focus-visible { background: var(--green); color: var(--dark); text-shadow: none; }
 .table-scroll { overflow-x: auto; }
 .rack-model { margin: 1rem 0 0; }
-.rack-model-view { width: 100%; height: clamp(16rem, 52vw, 29rem); border: 1px solid var(--line); background: #09130e; }
+.rack-model-view { width: 100%; height: clamp(16rem, 52vw, 29rem); border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 60%, #455454, #172421 63%, #08100e); }
 .rack-model-view canvas { display: block; width: 100%; height: 100%; }
 .rack-model figcaption { display: flex; gap: .6rem 1rem; align-items: center; flex-wrap: wrap; margin-top: .75rem; color: #9bd69b; }
 .rack-model-controls { display: flex; gap: .4rem; flex-wrap: wrap; }
