@@ -23,7 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <header>
           <Link className="brand" href="/"><img src="/roo.svg" alt="" width="42" height="42" />ROO / HOMELAB</Link>
           <nav aria-label="Primary navigation">
-            {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+            {links.map(([href, label]) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
           </nav>
         </header>
         <main>{children}</main>

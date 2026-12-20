@@ -20,8 +20,9 @@ export default function Models() {
       <ul>
         <li><a href="https://www.tp-link.com/us/home-networking/wifi-router/archer-ax21/">Archer AX21</a> &middot; 261.1 &times; 134.5 &times; 41 mm</li>
         <li><a href="https://www.tp-link.com/us/business-networking/smart-switch/tl-sg2210p/v3/">JetStream TL-SG2210P V3</a> &middot; 209 &times; 126 &times; 26 mm</li>
+        <li><a href="https://www.servethehome.com/lenovo-thinkcentre-m710q-tiny-guide-and-ce-review/">M710q teardown and underside photographs</a> from ServeTheHome. The M910q layout is inferred from this sibling model.</li>
         <li>ThinkCentre <a href="https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M710_Tiny/ThinkCentre_M710_Tiny_Spec.PDF">M710 Tiny</a> and <a href="https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M910_Tiny/ThinkCentre_M910_Tiny_Spec.PDF">M910 Tiny</a> &middot; 179 &times; 182.9 &times; 34.5 mm</li>
-        <li><a href="https://h10032.www1.hp.com/ctg/Manual/c05381695.pdf">HP ProDesk 600 G3 Desktop Mini</a> &middot; front and rear panel drawings</li>
+        <li><a href="https://h10032.www1.hp.com/ctg/Manual/c05381695.pdf">HP ProDesk 600 G3 Desktop Mini</a> &middot; front and rear panel drawings and system board photograph, page 52</li>
         <li><a href="https://download.asrock.com/Manual/EPYC3151D4I-2T.pdf">ASRock Rack EPYC series manual</a> &middot; Mini-ITX layout and dedicated management port</li>
         <li><a href="https://www.apevia.com/products-power-supply/itx-pfc500w">Apevia ITX-PFC500W</a> &middot; 160 &times; 73.66 &times; 41.2 mm</li>
         <li><a href="https://www.arctic.de/en/P8-PWM-PST/ACFAN00150A">ARCTIC P8 PWM PST</a> &middot; 80 mm fan</li>

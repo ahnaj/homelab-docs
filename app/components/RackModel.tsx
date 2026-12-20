@@ -1,5 +1,6 @@
 "use client";
 
+import { boards, motherboard, type Board } from "./Motherboard";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -11,6 +12,8 @@ import { STLLoader } from "three/addons/loaders/STLLoader.js";
 type Assembly = "rack" | "pdu";
 
 export function RackModel({ assembly, label }: { assembly: Assembly; label: string }) {
+  const [view, setView] = useState<Board | "rack">("rack");
+  const inspect = view !== "rack";
   const host = useRef<HTMLDivElement>(null);
   const orbit = useRef<OrbitControls | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
@@ -42,14 +45,16 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(38, 1, 1, 2000);
-    if (assembly === "rack") camera.position.set(375, 405, 730);
+    if (inspect) camera.position.set(24, 327, 103);
+    else if (assembly === "rack") camera.position.set(375, 405, 730);
     else camera.position.set(148, 161, 395);
     const controls = new OrbitControls(camera, renderer.domElement);
     orbit.current = controls;
     controls.target.set(assembly === "rack" ? 24 : 0, assembly === "rack" ? 205 : 55, 0);
-    controls.minDistance = 165;
+    if (inspect) controls.target.set(0, 3, 0);
+    controls.minDistance = inspect ? 18 : 165;
     controls.maxDistance = 1200;
-    controls.enablePan = false;
+    controls.enablePan = inspect;
     controls.update();
     controls.saveState();
 
@@ -57,7 +62,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     key.position.set(-310, 690, 410);
     key.target.position.copy(controls.target);
     key.castShadow = true;
-    const extent = assembly === "rack" ? 348 : 205;
+    const extent = inspect ? 145 : assembly === "rack" ? 348 : 205;
     key.shadow.mapSize.setScalar(1024);
     Object.assign(key.shadow.camera, {
       left: -extent, right: extent, top: extent, bottom: -extent, near: 100, far: 1250,
@@ -70,13 +75,19 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     const rim = new THREE.DirectionalLight(0xc1e0ff, 1.65);
     rim.position.set(200, 95, -180);
     scene.add(rim);
+    if (inspect) {
+      const underside = new THREE.DirectionalLight(0xe2ecff, 2.6);
+      underside.position.set(-1,-3,-1);
+      scene.add(underside);
+    }
 
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400,2400),
       new THREE.ShadowMaterial({ opacity: .31 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -.15;
     floor.receiveShadow = true;
-    scene.add(floor);
+    if (!inspect) scene.add(floor);
+    else { floor.geometry.dispose(); floor.material.dispose(); }
 
     // A small mipmapped grain keeps layer lines from shimmering at rack scale.
     const grain = new Uint8Array(256 * 256);
@@ -108,7 +119,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     const led = new THREE.MeshBasicMaterial({ color: 0xbcff45 });
     const silver = new THREE.MeshStandardMaterial({ color: 0xe2e3e5, metalness: .9, roughness: .26 });
     const height = assembly === "rack" ? 310 : 110;
-    for (const x of [-118, 118]) {
+    if (!inspect) for (const x of [-118, 118]) {
       for (const side of [-1, 1]) {
         const z = side * 117;
         for (const dx of [-6.75, 6.75])
@@ -119,7 +130,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       }
       for (const y of [5, height - 5]) box([18, 10, 218], [x, y, 0], steel);
     }
-    for (const z of [-117, 117]) box([218, 10, 16], [0, 5, z], steel);
+    if (!inspect) for (const z of [-117, 117]) box([218, 10, 16], [0, 5, z], steel);
 
     type Point = [number, number, number];
     function cable(points: Point[], material = orange) {
@@ -173,6 +184,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       mesh.position.set(...at);
       if (reverse) mesh.rotation.y = Math.PI;
       scene.add(mesh);
+      return mesh;
     }
     function usb(x: number, y: number, z: number, direction = 1) {
       box([14, 6, 1], [x, y, z], silver);
@@ -218,7 +230,12 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       label("ARCTIC", 20, [x, y, z + direction * 12], direction < 0);
     }
 
-    if (assembly === "rack") {
+    const mask = new THREE.MeshStandardMaterial({color: view === "HP" ? 0x10284c : 0x16472e, roughness: .5});
+    const copper = new THREE.MeshStandardMaterial({color: view === "HP" ? 0x1e3b60 : 0x28573c, roughness: .48});
+    const parts = {box, disc, label, pcb, gold, silver, black, steel, pale, blue, accent, mask, copper};
+    if (view !== "rack") {
+      motherboard(view, parts);
+    } else if (assembly === "rack") {
       // Front faces point toward +Z. The lower Tiny sits farther back in its tray.
       for (const y of [121, 165, 209]) {
         const hp = y === 165;
@@ -247,10 +264,15 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
           rounded([15, 7, 2], [73, y - 8, front + 2], 1, steel);
           disc(1.2, [77, y - 8, front + 3], silver);
         } else {
-          rounded([178, 34, 2], [0, y, front], 1, accent);
-          for (let x = 14; x < 87; x += 4)
-            for (let dy = -13; dy < 15; dy += 4)
-              box([2.7, 2.7, 1], [x, y + dy, front + 1], black);
+          rounded([178, 34, 2], [0, y, front], 1, black);
+          const grille = new THREE.CylinderGeometry(1.22,1.22,.75,10);
+          for (let row=0; row<8; row++) for (let col=0; col<20; col++) {
+            const hole = new THREE.Mesh(grille, accent);
+            hole.rotation.x = Math.PI/2;
+            hole.position.set(13+col*3.7+(row%2)*1.85,y-13+row*3.65,front+1);
+            scene.add(hole);
+          }
+          for (let x=-76; x<5; x+=5) box([2,.55,7],[x,y+17,front-6],accent);
           rounded([6, 20, 2], [8, y - 5, front + 1], 1, red);
           label("ThinkCentre", 34, [46, y + 8, front + 2]);
           disc(4, [-76, y + 2, front + 1], steel);
@@ -258,11 +280,22 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
           for (const x of [-54,-43]) disc(2.2, [x, y - 4, front + 1], steel);
           for (const x of [-26,-8]) usb(x, y - 4, front + 1);
         }
-        for (const x of [-45,-20]) box([17, 6, 2], [x,y-4,rear], accent);
-        for (const x of [27,44]) for (const dy of [-5,5]) usb(x,y+dy,rear,-1);
-        ethernet(64,y,rear,-1);
-        disc(4,[80,y,rear],accent);
-        for (let x=-74;x<-25;x+=5) box([2,8,1],[x,y+8,rear],accent).rotation.z=-.4;
+        // Left and right reverse when looking at the rear of the rack.
+        for (const x of hp ? [67,41] : [44,5]) {
+          box([17, 6, 2], [x,y-5,rear], silver);
+          box([15, 4, 1], [x,y-5,rear-1], accent);
+        }
+        if (hp) {
+          for (const x of [-43,-26]) for (const dy of [-5,5]) usb(x,y+dy,rear,-1);
+          disc(4,[-79,y-3,rear],accent);
+        } else {
+          for (const x of [24,-14,-32,-50]) usb(x,y-5,rear,-1);
+          box([13,6,2],[65,y-5,rear],gold);
+          box([10,3,1],[65,y-5,rear-1],accent);
+          disc(3,[-80,y-5,rear],steel,6);
+        }
+        ethernet(-66,y-4,rear,-1);
+        for (let x=18;x<76;x+=5) box([3,9,1],[x,y+7,rear],accent);
       }
 
       panel(243, 23);
@@ -300,35 +333,20 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       }
 
       box([222, 5, 242], [0, 312, 0], pale);
-      box([170, 2, 170], [0, 318, 31], pcb);
+      motherboard("EPYC", parts, true);
       for (const x of [-102,102]) {
         box([10,10,168],[x,344,0],pale);
         for (const sign of [-1,1]) box([10,42,12],[x,328,sign*94],pale).rotation.x=-sign*.62;
       }
-      // Four DIMMs run perpendicular to the I/O edge on the EPYC Mini-ITX board.
-      for (const x of [-62,-52,-42,-32]) {
-        box([4,7,140],[x,322,21],accent);
-        box([1.5,26,133],[x,337,21],pcb);
-        for (let z=-37;z<85;z+=16) box([3,14,11],[x,338,z],black);
-      }
-      for (let z=3;z<64;z+=3) box([58,26,1.5],[7,332,z],steel);
-      for (const x of [-75,75]) for (const z of [-44,104]) disc(3,[x,319,z],silver,6).rotation.x=0;
-      box([32,14,15],[-76,327,110],silver);
-      rounded([21,9,2],[-76,327,118],1,accent);
-      for (const dx of [-13,13]) disc(2,[-76+dx,327,119],silver);
-      box([18,33,16],[-50,336,110],silver);
-      usb(-50,324,119);
-      usb(-50,332,119);
-      ethernet(-50,345,119);
-      fan(0,103,1);
-      box([2,64,85],[63,351,65],pcb);
-      box([19,79,2],[58,353,116],silver);
-      ethernet(58,345,118);
-      for (let z=60;z<98;z+=4) box([13,29,2],[71,349,z],red);
-      for (const x of [-50,58]) plug(x,345,128);
+      fan(21,103,1);
+      box([2,64,85],[77,351,65],pcb);
+      box([19,79,2],[76,353,116],silver);
+      ethernet(76,345,118);
+      for (let z=60;z<98;z+=4) box([13,29,2],[85,349,z],red);
+      for (const x of [-14,76]) plug(x,343,127);
       for (const x of [-13,13]) plug(x,243,141);
-      cable([[-50,345,129],[-52,338,159],[-91,298,188],[-72,208,198],[-13,215,170],[-13,243,138]]);
-      cable([[58,345,129],[58,338,172],[27,259,205],[-7,185,209],[12,189,183],[13,243,139]]);
+      cable([[-14,343,129],[-22,338,159],[-91,298,188],[-72,208,198],[-13,215,170],[-13,243,138]]);
+      cable([[76,343,129],[76,338,172],[27,259,205],[-7,185,209],[12,189,183],[13,243,139]]);
       rounded([160,74,41],[-26,352,-77],2);
       for (let x=-97;x<40;x+=5) box([2,20,1],[x,368,-98],accent);
       label("APEVIA", 58, [-22,341,-98],true);
@@ -361,7 +379,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       for (const z of [-36,18]) box([11,18,12],[154,256,z],glass);
       for (let z=-30; z<=30; z+=12) box([2,1,2],[169,111,z],led);
       cable([[154,258,18],[154,279,18],[149,298,78],[134,285,149],[91,265,164],[26,288,135]]);
-      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[99,67,-135],[82,26,-77],[64,121,-114],[64,121,-93]], pale);
+      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[99,67,-135],[82,26,-77],[-66,117,-117],[-66,117,-93]], pale);
     } else {
       rounded([209, 41, 48], [0,55,54], 2);
       for (let i = 0; i < 6; i++) {
@@ -430,7 +448,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     resize();
 
     const loader = new STLLoader();
-    const files = assembly === "rack" ? ["archer-side-mount"] : ["pdu-left-ear", "pdu-right-ear"];
+    const files = inspect ? [] : assembly === "rack" ? ["archer-side-mount"] : ["pdu-left-ear", "pdu-right-ear"];
     Promise.all(files.map(async (file, index) => {
       const geometry = await loader.loadAsync(`/assets/models/${file}.stl`);
       if (disposed) {
@@ -478,16 +496,26 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         if (object instanceof THREE.Mesh) geometries.add(object.geometry);
       });
       geometries.forEach(geometry => geometry.dispose());
-      for (const material of [steel, black, pale, print, accent, orange, led, silver, red, blue, pcb, gold, glass]) material.dispose();
+      for (const material of [steel, black, pale, print, accent, orange, led, silver, red, blue, pcb, gold, glass, mask, copper]) material.dispose();
       for (const decal of decals) { decal.map?.dispose(); decal.dispose(); }
       texture.dispose();
-      floor.material.dispose();
+      if (!inspect) floor.material.dispose();
       key.shadow.dispose();
       studio.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [assembly]);
+  }, [assembly, view, inspect]);
+
+  function flipBoard() {
+    const controls = orbit.current;
+    if (!controls) return;
+    const { position } = controls.object;
+    const distance = position.distanceTo(controls.target);
+    const side = position.y >= controls.target.y ? -1 : 1;
+    position.copy(controls.target).addScaledVector(new THREE.Vector3(0, side, .18).normalize(), distance);
+    controls.update();
+  }
 
   function turn(direction: number) {
     const controls = orbit.current;
@@ -500,13 +528,22 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
   }
 
   return (
-    <figure className="rack-model" aria-label={label}>
+    <figure className="rack-model" aria-label={inspect ? boards[view][0] : label}>
+      {assembly === "rack" && <div className="rack-model-controls board-picker" role="group" aria-label="Inspect hardware">
+        {(["rack", "EPYC", "M710q", "M910q", "HP"] as const).map(id =>
+          <button type="button" key={id} aria-pressed={view === id}
+            onClick={() => { if (view !== id) { setStatus("loading"); setView(id); } }}>
+            {id === "rack" ? "Full rack" : id === "EPYC" ? "EPYC" : id === "HP" ? "ProDesk" : id}
+          </button>)}
+      </div>}
+      {inspect && <p className="board-note" role="status"><strong>{boards[view][0]}</strong> {boards[view][1]} Small components, solder pads and traces are illustrative. Exact placement and counts are unverified.</p>}
       <div ref={host} className="rack-model-view" />
       {status === "loading" && <p role="status">Loading the printed parts...</p>}
       {status === "error" && <p role="status">3D preview unavailable. See the original model on MakerWorld.</p>}
       <figcaption>
-        <span>Green highlights the printed mounts. Drag to orbit or scroll to zoom.</span>
+        <span>{inspect ? "Right-drag or use two fingers to pan." : "Green highlights the printed mounts."} Drag to orbit or scroll to zoom.</span>
         <div className="rack-model-controls">
+          {inspect && <button type="button" disabled={status !== "ready"} onClick={flipBoard}>Flip board</button>}
           <button type="button" disabled={status !== "ready"} onClick={() => turn(-1)}>Rotate left</button>
           <button type="button" disabled={status !== "ready"} onClick={() => turn(1)}>Rotate right</button>
           <button type="button" disabled={status !== "ready"} onClick={() => orbit.current?.reset()}>Reset view</button>
