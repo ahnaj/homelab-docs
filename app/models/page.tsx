@@ -11,6 +11,7 @@ export default function Models() {
     <Panel title="MOD10 / RACK OVERVIEW">
       <RackModel assembly="rack" label="Open TrueNAS build above the Omada switch, patch panel and mini PCs, with the Archer AX21 on the right" />
       <p>The ASRock Rack EPYC3151D4I-NL board and Apevia power supply sit on top. Below the Omada TL-SG2210P and patch panel are two ThinkCentres (M710q and M910q) and an HP ProDesk 600 G3.</p>
+      <p>Each ThinkCentre tray has two keystone openings. An orange coupler on the left connects the rear Ethernet jack to the switch through two short cables. The right opening stays free. The HP tray has no coupler.</p>
       <p>Rotate right to see the Archer AX21 with its Ethernet ports facing up. Continue around to see the switch status lights and rear I/O on the mini PCs.</p>
       <a className="command" href="https://makerworld.com/en/models/3162243-archer-ax21-mod10-10-inch-rack-side-mount">View the Archer mount on MakerWorld ↗</a>
     </Panel>
@@ -18,6 +19,7 @@ export default function Models() {
       <summary>Equipment references and scale</summary>
       <p>Dimensions describe the enclosures. Connector positions, cable routes and the placement of individual PCs are estimates. The rack view is for illustration, not fabrication.</p>
       <ul>
+        <li>The rack uses simplified meshes from the Lenovo Tiny Dual Keystones and HP ProDesk trays, the 0.5U slotted blank and the Mod10 split lids.</li>
         <li><a href="https://www.tp-link.com/us/home-networking/wifi-router/archer-ax21/">Archer AX21</a> &middot; 261.1 &times; 134.5 &times; 41 mm</li>
         <li><a href="https://www.tp-link.com/us/business-networking/smart-switch/tl-sg2210p/v3/">JetStream TL-SG2210P V3</a> &middot; 209 &times; 126 &times; 26 mm</li>
         <li><a href="https://www.servethehome.com/lenovo-thinkcentre-m710q-tiny-guide-and-ce-review/">M710q teardown and underside photographs</a> from ServeTheHome. The M910q layout is inferred from this sibling model.</li>

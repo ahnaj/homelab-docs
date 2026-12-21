@@ -137,17 +137,23 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       const path = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
       scene.add(new THREE.Mesh(new THREE.TubeGeometry(path, 48, 2, 8), material));
     }
+    const chrome = new THREE.MeshStandardMaterial({
+      color: 0xf3f4f6, metalness: 1, roughness: .19, envMapIntensity: 2.6,
+    });
+    const white = new THREE.MeshStandardMaterial({color: 0xf2f0e9, roughness: .69, bumpMap: texture, bumpScale: .14});
+    function screw(x: number, y: number, z: number) {
+      disc(5.9, [x,y,z+.5], steel);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(5,24,12), chrome);
+      head.scale.z = .52;
+      head.position.set(x,y,z+1);
+      scene.add(head);
+      for (const angle of [.4, .4 + Math.PI / 2])
+        box([5.1,1,.5],[x,y,z+3.43],accent).rotation.z = angle;
+    }
     function panel(y: number, h: number, open = false) {
       if (!open) rounded([254, h, 4], [0, y, 127], 1.8, pale);
-      for (const x of [-118, 118]) for (const dy of h < 25 ? [0] : [-1, 1]) {
-        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 3, 12), silver);
-        bolt.rotation.x = Math.PI / 2;
-        bolt.position.set(x, y + dy * (h / 2 - 7), 131);
-        scene.add(bolt);
-        disc(5.9, [x, bolt.position.y, 129.5], steel);
-        for (const angle of [.4, .4 + Math.PI / 2])
-          box([5.5, 1, .45], [x, bolt.position.y, 132.5], accent).rotation.z = angle;
-      }
+      for (const x of [-118,118]) for (const dy of h < 25 ? [0] : [-1,1])
+        screw(x, y + dy * (h / 2 - 7), 129);
     }
 
     const pcb = new THREE.MeshStandardMaterial({ color: 0x24523f });
@@ -236,21 +242,32 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     if (view !== "rack") {
       motherboard(view, parts);
     } else if (assembly === "rack") {
-      // Front faces point toward +Z. The lower Tiny sits farther back in its tray.
-      for (const y of [121, 165, 209]) {
-        const hp = y === 165;
-        const front = y === 121 ? 91 : 132;
+      for (const side of [-1,1]) {
+        box([218,10,12],[0,305,side*103],steel);
+        box([218,10,12],[0,5,side*103],steel);
+      }
+      // The switch occupies the top unit, with two half-unit panels below.
+      for (const y of [109, 153.5, 198]) {
+        const hp = y === 153.5;
+        const front = 130;
         const depth = hp ? 175 : 182.9;
         const rear = front - depth;
-        panel(y, 43, y === 121);
-        if (y === 121) {
-          for (const x of [-109,109]) {
-            rounded([36,43,4],[x,y,127],1.8,pale);
-            box([12,11,1],[x*.94,y-8,129],accent);
-          }
-          for (const dy of [-19,19]) box([182,5,4],[0,y+dy,127],pale);
+        panel(y, 44, true);
+        if (!hp) {
+          // The Tiny tray has 14.9 x 16.6 mm openings centered 101.2 mm from its midline.
+          const x = -101.2, jack = y - 9.2;
+          rounded([16.5,18,27], [x,jack,119], 1, orange);
+          box([12,10,1], [x,jack,133], accent);
+          plug(x,jack,141);
+          const port = y === 198 ? -86 : -70;
+          plug(port,288,142);
+          cable([[x,jack,149],[x-4,jack-5,170],[x-12,jack+8,187],
+            [port-7,264,182],[port,288,151]]);
+          // A separate patch lead runs inside the rack from the coupler to the PC.
+          cable([[x,jack,106],[x,y,73],[x,y,-42],[x,y,-83],
+            [-70,y-4,-86],[-66,y-4,rear-9]]);
+          box([11,9,14],[-66,y-4,rear-6],glass);
         }
-        box([214, 3, 218], [0, y - 19, 16], pale);
         rounded([hp ? 177 : 179, hp ? 34 : 34.5, depth], [0, y, front - depth / 2], 2.5);
         if (hp) {
           rounded([176, 17, 4], [0, y - 8, front], 2, silver);
@@ -298,24 +315,17 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         for (let x=18;x<76;x+=5) box([3,9,1],[x,y+7,rear],accent);
       }
 
-      panel(243, 23);
-      panel(261, 11);
-      const vent = new THREE.CylinderGeometry(4.7, 4.7, 1, 6);
-      for (let x = -104; x <= 104; x += 10) {
-        const hole = new THREE.Mesh(vent, accent);
-        hole.rotation.x = Math.PI / 2;
-        hole.position.set(x, 261, 129.2);
-        scene.add(hole);
-      }
+      panel(231.5, 22);
+      panel(254, 22, true);
       panel(288, 41);
       // The JetStream is installed backwards so the patch leads face the aisle.
       rounded([209, 26, 126], [0, 288, 69], 1.4);
       label("tp-link", 44, [77,288,5], true);
       for (let i = 0; i < 8; i++) {
         const x = i * 26 - 91, port = 26 - i * 16;
-        rounded([18, 17, 4], [x, 243, 131], 1, gold);
-        box([13, 11, 1], [x, 243, 133], accent);
-        box([6, 3, 1], [x, 237, 133], accent);
+        rounded([18, 17, 4], [x, 231.5, 131], 1, gold);
+        box([13, 11, 1], [x, 231.5, 133], accent);
+        box([6, 3, 1], [x, 225.5, 133], accent);
         ethernet(port, 288, 133);
         for (const dy of [-3,3]) box([2,1.5,1], [port,288+dy,6], [0,2,6,7].includes(i) ? led : steel);
       }
@@ -326,13 +336,10 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       }
       for (const side of [-1,1]) for (let z=18;z<114;z+=4)
         box([1,16,2], [side*104.5,288,z], accent);
-      for (const [port, patch] of [[-86,-91],[-70,-65],[-6,-39]]) {
-        plug(port, 288, 142);
-        plug(patch, 243, 141);
-        cable([[port,288,145],[port,278,173],[patch,227,183],[patch,243,144]]);
-      }
+      plug(-6,288,142);
+      plug(-39,231.5,141);
+      cable([[-6,288,151],[-6,278,173],[-39,217,183],[-39,231.5,150]]);
 
-      box([222, 5, 242], [0, 312, 0], pale);
       motherboard("EPYC", parts, true);
       for (const x of [-102,102]) {
         box([10,10,168],[x,344,0],pale);
@@ -344,9 +351,9 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       ethernet(76,345,118);
       for (let z=60;z<98;z+=4) box([13,29,2],[85,349,z],red);
       for (const x of [-14,76]) plug(x,343,127);
-      for (const x of [-13,13]) plug(x,243,141);
-      cable([[-14,343,129],[-22,338,159],[-91,298,188],[-72,208,198],[-13,215,170],[-13,243,138]]);
-      cable([[76,343,129],[76,338,172],[27,259,205],[-7,185,209],[12,189,183],[13,243,139]]);
+      for (const x of [-13,13]) plug(x,231.5,141);
+      cable([[-14,343,129],[-22,338,159],[-91,298,188],[-72,208,198],[-13,215,170],[-13,231.5,148]]);
+      cable([[76,343,129],[76,338,172],[27,259,205],[-7,185,209],[12,189,183],[13,231.5,148]]);
       rounded([160,74,41],[-26,352,-77],2);
       for (let x=-97;x<40;x+=5) box([2,20,1],[x,368,-98],accent);
       label("APEVIA", 58, [-22,341,-98],true);
@@ -379,7 +386,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
       for (const z of [-36,18]) box([11,18,12],[154,256,z],glass);
       for (let z=-30; z<=30; z+=12) box([2,1,2],[169,111,z],led);
       cable([[154,258,18],[154,279,18],[149,298,78],[134,285,149],[91,265,164],[26,288,135]]);
-      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[99,67,-135],[82,26,-77],[-66,117,-117],[-66,117,-93]], pale);
+      cable([[154,258,-36],[154,290,-36],[158,304,-137],[104,206,-160],[99,67,-135],[82,26,-77],[-66,149.5,-117],[-66,149.5,-46]], pale);
     } else {
       rounded([209, 41, 48], [0,55,54], 2);
       for (let i = 0; i < 6; i++) {
@@ -390,8 +397,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         box([5,2,1], [x,48,81], accent);
       }
       for (const x of [-117,117]) for (const y of [39,71]) {
-        disc(5,[x,y,130],silver,3);
-        box([6,1,1],[x,y,132],accent);
+        screw(x,y,129);
       }
       cable([[90,55,31],[90,55,8],[61,47,-25],[29,18,-89],[39,4,-142],[64,3,-153]],black);
       rounded([25,15,18],[76,8,-153],4);
@@ -448,7 +454,9 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
     resize();
 
     const loader = new STLLoader();
-    const files = inspect ? [] : assembly === "rack" ? ["archer-side-mount"] : ["pdu-left-ear", "pdu-right-ear"];
+    const files = inspect ? [] : assembly === "rack"
+      ? ["archer-side-mount","lenovo-tray","hp-tray","filler","lid-vented","lid-solid"]
+      : ["pdu-left-ear", "pdu-right-ear"];
     Promise.all(files.map(async (file, index) => {
       const geometry = await loader.loadAsync(`/assets/models/${file}.stl`);
       if (disposed) {
@@ -456,7 +464,28 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         return;
       }
       geometry.center();
-      if (assembly === "rack") {
+      function place(material: THREE.Material, position: Point, rotation: Point) {
+        const part = new THREE.Mesh(geometry, material);
+        part.position.set(...position);
+        part.rotation.set(...rotation);
+        part.castShadow = part.receiveShadow = true;
+        scene.add(part);
+      }
+      if (file === "lenovo-tray" || file === "hp-tray") {
+        const hp = file === "hp-tray";
+        for (const y of hp ? [153.5] : [109,198])
+          place(hp ? white : pale, [0,y,hp ? 77.5 : 34], [Math.PI,0,0]);
+      } else if (file === "filler") {
+        place(white,[0,254,127.5],[0,0,0]);
+      } else if (file.startsWith("lid-")) {
+        const top = file === "lid-vented";
+        // The interlocking tab extends 4.83 mm beyond each 97 mm plate.
+        for (const side of [-1,1]) {
+          const flip = top ? side < 0 : side > 0;
+          place(top ? white : black, [0,top ? 311.8 : 1.8,side*46.2],
+            [top ? -Math.PI/2 : Math.PI/2,0,flip ? Math.PI : 0]);
+        }
+      } else if (assembly === "rack") {
         for (const direction of [-1, 1]) {
           const mesh = new THREE.Mesh(geometry, print);
           mesh.castShadow = mesh.receiveShadow = true;
@@ -496,7 +525,7 @@ export function RackModel({ assembly, label }: { assembly: Assembly; label: stri
         if (object instanceof THREE.Mesh) geometries.add(object.geometry);
       });
       geometries.forEach(geometry => geometry.dispose());
-      for (const material of [steel, black, pale, print, accent, orange, led, silver, red, blue, pcb, gold, glass, mask, copper]) material.dispose();
+      for (const material of [steel, black, pale, print, accent, orange, led, silver, red, blue, pcb, gold, glass, mask, copper, chrome, white]) material.dispose();
       for (const decal of decals) { decal.map?.dispose(); decal.dispose(); }
       texture.dispose();
       if (!inspect) floor.material.dispose();
